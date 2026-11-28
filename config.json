@@ -1,0 +1,134 @@
+{
+  "ui": {
+    "color_sample_added": true
+  },
+  "lines": [
+    {
+      "profile": "color",
+      "mapping": {
+        "thickness": "thickness",
+        "gloss": "Gloss",
+        "weight": "weight",
+        "ral": "ral",
+        "cause1": "defect 1",
+        "cause2": "defect 2",
+        "grade": "grade",
+        "bend": "bend",
+        "mek": "mek",
+        "delta_e": "delta E",
+        "supplier": "provider",
+        "coil": "coil",
+        "date": "date",
+        "top_thickness": "dft",
+        "bend_adhesive": "adhesion"
+      },
+      "prime_grades": "AAA,AA,A",
+      "name": "CCL-LINE",
+      "weight_unit": "kg",
+      "active": true,
+      "csv_path": "C:\\Users\\h.khanepaz\\Desktop\\14050816\\HaftAlmas\\sample_data\\CCL-LINE.csv"
+    },
+    {
+      "profile": "steel",
+      "mapping": {
+        "thickness": "thickness",
+        "date": "Data",
+        "qgrade": "quality",
+        "el": "el",
+        "hr_thickness": "hotroll thickness",
+        "hr_grade": "hatroll grade",
+        "weight": "weight",
+        "cause2": "defect2",
+        "uts": "uts",
+        "hr_mark": "hotroll mark",
+        "cause1": "defect1",
+        "coil": "coil",
+        "ys": "ys",
+        "grade": "grade"
+      },
+      "prime_grades": "AAA,AA,A",
+      "name": "CGL1-LINE",
+      "weight_unit": "kg",
+      "active": true,
+      "csv_path": "C:\\Users\\h.khanepaz\\Desktop\\14050816\\HaftAlmas\\sample_data\\CGL1-LINE.csv"
+    },
+    {
+      "profile": "steel",
+      "mapping": {
+        "thickness": "thickness",
+        "date": "Data",
+        "qgrade": "quality",
+        "el": "el",
+        "hr_thickness": "hotroll thickness",
+        "hr_grade": "hatroll grade",
+        "weight": "weight",
+        "cause2": "defect2",
+        "uts": "uts",
+        "hr_mark": "hotroll mark",
+        "cause1": "defect1",
+        "coil": "coil",
+        "ys": "ys",
+        "grade": "grade"
+      },
+      "prime_grades": "AAA,AA,A",
+      "name": "CGL2-LINE",
+      "weight_unit": "kg",
+      "active": true,
+      "csv_path": "C:\\Users\\h.khanepaz\\Desktop\\14050816\\HaftAlmas\\sample_data\\CGL2-LINE.csv"
+    },
+    {
+      "profile": "steel",
+      "mapping": {
+        "thickness": "thickness",
+        "date": "date",
+        "qgrade": "quality",
+        "el": "el",
+        "hr_thickness": "HotRolle thickness",
+        "hr_grade": "HotRolled grade",
+        "weight": "weight",
+        "cause2": "defect 2",
+        "uts": "uts",
+        "hr_mark": "HotRolled Mark",
+        "cause1": "defect 1",
+        "coil": "coil",
+        "ys": "ys",
+        "grade": "grade"
+      },
+      "prime_grades": "AAA,AA,A",
+      "name": "GALVALUME-LINE",
+      "weight_unit": "kg",
+      "active": true,
+      "csv_path": "C:\\Users\\h.khanepaz\\Desktop\\14050816\\HaftAlmas\\sample_data\\GALVALUME-LINE.csv"
+    },
+    {
+      "profile": "steel",
+      "mapping": {
+        "thickness": "Thickness",
+        "date": "Date",
+        "qgrade": "Quality",
+        "el": "El",
+        "hr_thickness": "hotroll thickness",
+        "hr_grade": "hotroll grade",
+        "weight": "Weight",
+        "cause2": "defect2",
+        "uts": "uts",
+        "hr_mark": "hotroll mark",
+        "cause1": "defect1",
+        "coil": "Coil",
+        "ys": "YS",
+        "grade": "Grade"
+      },
+      "prime_grades": "AAA,AA,A",
+      "name": "TLL-LINE",
+      "weight_unit": "kg",
+      "active": true,
+      "csv_path": "C:\\Users\\h.khanepaz\\Desktop\\14050816\\HaftAlmas\\sample_data\\TLL-LINE.csv"
+    }
+  ],
+  "specs": {
+    "color:delta_e": {
+      "lsl": 0.0,
+      "usl": 1.5
+    }
+  }
+}
