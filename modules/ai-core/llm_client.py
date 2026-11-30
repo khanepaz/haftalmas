@@ -4,15 +4,19 @@
 HAFT ALMAS AI - LLM Client
 Compatible with Python 3.5.1
 
-Version: 0.2
+Version: 0.3
 
 Responsibilities:
 - Send chat requests to OpenAI-compatible providers
-- Read provider configuration from Provider Manager
+- Support optional tool definitions
+- Support tool_choice
+- Parse tool calls returned by the LLM
+- Read provider configuration
 - Read API keys from Secret Manager
-- Validate URLs and messages
-- Normalize responses
+- Validate URLs, messages and tool definitions
 - Handle common HTTP/network errors safely
+
+This module does NOT execute tools.
 """
 
 import json
@@ -25,6 +29,7 @@ import urllib.parse
 from modules.ai_core import config_manager
 from modules.ai_core import provider_manager
 from modules.ai_core import secret_manager
+from modules.ai_core import tool_call_parser
 
 
 # ---------------------------------------------------------
@@ -34,6 +39,8 @@ from modules.ai_core import secret_manager
 MAX_MESSAGES = 100
 MAX_TOTAL_MESSAGE_CHARS = 100000
 MAX_SINGLE_MESSAGE_CHARS = 50000
+
+MAX_TOOLS = 50
 MAX_TIMEOUT = 300
 DEFAULT_TIMEOUT = 30
 
@@ -81,27 +88,39 @@ class InvalidInputError(LLMClientError):
 def _build_endpoint(base_url):
 
     if not isinstance(base_url, str):
-        raise InvalidInputError("Provider URL is invalid.")
+        raise InvalidInputError(
+            "Provider URL is invalid."
+        )
 
     base_url = base_url.strip()
 
     if not base_url:
-        raise InvalidInputError("Provider URL is empty.")
+        raise InvalidInputError(
+            "Provider URL is empty."
+        )
 
     if any(char.isspace() for char in base_url):
-        raise InvalidInputError("Provider URL contains whitespace.")
+        raise InvalidInputError(
+            "Provider URL contains whitespace."
+        )
 
     try:
         parsed = urllib.parse.urlparse(base_url)
 
     except Exception:
-        raise InvalidInputError("Provider URL is invalid.")
+        raise InvalidInputError(
+            "Provider URL is invalid."
+        )
 
     if parsed.scheme not in ("http", "https"):
-        raise InvalidInputError("Only HTTP and HTTPS URLs are supported.")
+        raise InvalidInputError(
+            "Only HTTP and HTTPS URLs are supported."
+        )
 
     if not parsed.hostname:
-        raise InvalidInputError("Provider URL has no hostname.")
+        raise InvalidInputError(
+        "Provider URL has no hostname."
+        )
 
     if parsed.username or parsed.password:
         raise InvalidInputError(
@@ -136,7 +155,7 @@ def _build_endpoint(base_url):
 
 
 # ---------------------------------------------------------
-# Message validation
+# Message Validation
 # ---------------------------------------------------------
 
 def _validate_messages(messages):
@@ -200,6 +219,154 @@ def _validate_messages(messages):
         raise InvalidInputError(
             "Total message size is too large."
         )
+
+
+# ---------------------------------------------------------
+# Tool Validation
+# ---------------------------------------------------------
+
+def _validate_tools(tools):
+
+    if tools is None:
+        return None
+
+    if not isinstance(tools, list):
+        raise InvalidInputError(
+            "Tools must be a list."
+        )
+
+    if not tools:
+        raise InvalidInputError(
+            "Tools list cannot be empty."
+        )
+
+    if len(tools) > MAX_TOOLS:
+        raise InvalidInputError(
+            "Too many tools."
+        )
+
+    used_names = set()
+
+    for index, tool in enumerate(tools):
+
+        if not isinstance(tool, dict):
+            raise InvalidInputError(
+                "Tool at index {0} must be an object.".format(
+                    index
+                )
+            )
+
+        if tool.get("type") != "function":
+            raise InvalidInputError(
+                "Only function tools are supported."
+            )
+
+        function_data = tool.get("function")
+
+        if not isinstance(function_data, dict):
+            raise InvalidInputError(
+                "Tool function definition is invalid."
+            )
+
+        name = function_data.get("name")
+
+        if not isinstance(name, str) or not name.strip():
+            raise InvalidInputError(
+                "Tool function name is invalid."
+            )
+
+        if name in used_names:
+            raise InvalidInputError(
+                "Duplicate tool name: {0}".format(name)
+            )
+
+        used_names.add(name)
+
+        parameters = function_data.get("parameters")
+
+        if (
+            parameters is not None
+            and not isinstance(parameters, dict)
+        ):
+            raise InvalidInputError(
+                "Tool parameters must be an object."
+            )
+
+    return tools
+
+
+# ---------------------------------------------------------
+# Tool Choice Validation
+# ---------------------------------------------------------
+
+def _validate_tool_choice(tool_choice, tools):
+
+    if tool_choice is None:
+        return None
+
+    if tools is None:
+        raise InvalidInputError(
+            "tool_choice requires tools."
+        )
+
+    # Standard values
+    if isinstance(tool_choice, str):
+
+        allowed_choices = (
+            "auto",
+            "none",
+            "required"
+        )
+
+        if tool_choice not in allowed_choices:
+            raise InvalidInputError(
+                "Invalid tool_choice value."
+            )
+
+        return tool_choice
+
+    # Specific function selection
+    if isinstance(tool_choice, dict):
+
+        if tool_choice.get("type") != "function":
+            raise InvalidInputError(
+                "Invalid tool_choice type."
+            )
+
+        function_data = tool_choice.get("function")
+
+        if not isinstance(function_data, dict):
+            raise InvalidInputError(
+                "Invalid tool_choice function."
+            )
+
+        name = function_data.get("name")
+
+        if not isinstance(name, str) or not name.strip():
+            raise InvalidInputError(
+                "Invalid tool_choice function name."
+            )
+
+        available_names = []
+
+        for tool in tools:
+
+            function_info = tool.get("function", {})
+
+            available_names.append(
+                function_info.get("name")
+            )
+
+        if name not in available_names:
+            raise InvalidInputError(
+                "Selected function is not present in tools."
+            )
+
+        return tool_choice
+
+    raise InvalidInputError(
+        "Invalid tool_choice structure."
+    )
 
 
 # ---------------------------------------------------------
@@ -315,19 +482,32 @@ def _get_api_key(provider_id):
 # Request Payload
 # ---------------------------------------------------------
 
-def _build_payload(model, messages):
+def _build_payload(
+    model,
+    messages,
+    tools=None,
+    tool_choice=None
+):
 
-    return {
+    payload = {
         "model": model,
         "messages": messages
     }
 
+    if tools is not None:
+        payload["tools"] = tools
+
+    if tool_choice is not None:
+        payload["tool_choice"] = tool_choice
+
+    return payload
+
 
 # ---------------------------------------------------------
-# Response
+# Response Parsing
 # ---------------------------------------------------------
 
-def _extract_content(response_data):
+def _extract_response(response_data):
 
     if not isinstance(response_data, dict):
         raise InvalidResponseError(
@@ -357,12 +537,61 @@ def _extract_content(response_data):
 
     content = message.get("content")
 
-    if not isinstance(content, str):
-        raise InvalidResponseError(
-            "Provider content is invalid or unsupported."
+    raw_tool_calls = message.get("tool_calls")
+
+    # Parse Tool Calls
+    try:
+
+        parsed_tool_calls = (
+            tool_call_parser.parse_tool_calls(message)
         )
 
-    return content
+    except tool_call_parser.ToolCallParserError as error:
+
+        raise InvalidResponseError(
+            "Tool call parsing failed: {0}".format(
+                str(error)
+            )
+        )
+
+    # Content must be text or None
+    if content is not None and not isinstance(content, str):
+        raise InvalidResponseError(
+            "Provider content must be text or None."
+        )
+
+    # Reject response without content and without tool calls
+    if content is None and not parsed_tool_calls:
+        raise InvalidResponseError(
+            "Provider response contains neither content nor tool calls."
+        )
+
+    if (
+        isinstance(content, str)
+        and not content.strip()
+        and not parsed_tool_calls
+    ):
+        raise InvalidResponseError(
+            "Provider returned empty content."
+        )
+
+    return {
+        "content": content,
+        "tool_calls": parsed_tool_calls
+    }
+
+
+# ---------------------------------------------------------
+# Backward Compatibility
+# ---------------------------------------------------------
+
+def _extract_content(response_data):
+
+    result = _extract_response(
+        response_data
+    )
+
+    return result["content"]
 
 
 # ---------------------------------------------------------
@@ -518,7 +747,13 @@ def _send_request(endpoint, api_key, payload, timeout):
 # Main Chat Function
 # ---------------------------------------------------------
 
-def chat(provider_id, messages, model=None):
+def chat(
+    provider_id,
+    messages,
+    model=None,
+    tools=None,
+    tool_choice=None
+):
 
     selected_model = model
 
@@ -534,8 +769,19 @@ def chat(provider_id, messages, model=None):
                 "AI is globally disabled."
             )
 
-        # Validate input
+        # Validate messages
         _validate_messages(messages)
+
+        # Validate tools
+        tools = _validate_tools(
+            tools
+        )
+
+        # Validate tool choice
+        tool_choice = _validate_tool_choice(
+            tool_choice,
+            tools
+        )
 
         # Provider
         provider = _get_provider(
@@ -566,7 +812,9 @@ def chat(provider_id, messages, model=None):
         # Payload
         payload = _build_payload(
             selected_model,
-            messages
+            messages,
+            tools,
+            tool_choice
         )
 
         # Request
@@ -577,14 +825,15 @@ def chat(provider_id, messages, model=None):
             timeout
         )
 
-        # Response
-        content = _extract_content(
+        # Response parsing
+        parsed_response = _extract_response(
             response_data
         )
 
         return {
             "success": True,
-            "content": content,
+            "content": parsed_response["content"],
+            "tool_calls": parsed_response["tool_calls"],
             "provider": provider_id,
             "model": selected_model,
             "error": None
@@ -595,6 +844,7 @@ def chat(provider_id, messages, model=None):
         return {
             "success": False,
             "content": None,
+            "tool_calls": None,
             "provider": provider_id,
             "model": selected_model,
             "error": str(error)
