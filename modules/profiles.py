@@ -36,8 +36,8 @@ LABELS = {
 }
 
 FILTERS = {
-    "steel": [("grade", u"Grade"), ("hr_grade", u"HR Grade"), ("hr_mark", u"Mark")],
-    "color": [("ral", u"RAL"), ("supplier", u"Supplier"), ("grade", u"Grade")],
+    "steel": [("grade", u"Grade"), ("hr_grade", u"HR Grade"), ("hr_mark", u"Mark"),("thk_band", u"Thickness band")],
+    "color": [("ral", u"RAL"), ("supplier", u"Supplier"), ("grade", u"Grade"),("thk_band", u"Thickness band")],
 }
 
 # order matters: more specific fields are matched before generic ones
