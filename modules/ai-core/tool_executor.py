@@ -3,35 +3,26 @@
 """
 Tool Executor
 -------------
-Executes registered tools in a controlled manner.
+Executes registered tools with permission and argument validation.
+Python 3.5 compatible.
 """
 
-from modules.ai_core.tool_registry import (
-    ToolNotFoundError
+from .tool_validator import ToolValidator, ToolValidationError
+from .tool_permissions import (
+    ToolPermissionManager,
+    ToolPermissionError
 )
-
-
-class ToolExecutionError(Exception):
-    """Base execution error."""
-
-
-class ToolHandlerMissingError(ToolExecutionError):
-    """Tool has no executable handler."""
-
-
-class ToolArgumentsError(ToolExecutionError):
-    """Invalid tool arguments."""
 
 
 class ToolExecutor(object):
 
-    def __init__(self, registry):
-
+    def __init__(self, registry, permissions):
         self.registry = registry
+        self.permissions = permissions
+        self.validator = ToolValidator()
 
-    def execute(self, tool_name, arguments=None):
+    def execute(self, tool_name, arguments=None, channel="desktop"):
 
-        # 1. Normalize arguments
         if arguments is None:
             arguments = {}
 
@@ -43,34 +34,87 @@ class ToolExecutor(object):
                 "error": "Arguments must be a dictionary."
             }
 
-        # 2. Find tool
+        # 1. Find the tool
         try:
             tool = self.registry.get_tool(tool_name)
-
-        except ToolNotFoundError as error:
-
+        except Exception as exc:
             return {
                 "success": False,
                 "tool": tool_name,
                 "result": None,
-                "error": str(error)
+                "error": str(exc)
             }
 
-        # 3. Get handler
-        handler = tool.get("handler")
-
-        if not callable(handler):
-
+        if tool is None:
             return {
                 "success": False,
                 "tool": tool_name,
                 "result": None,
-                "error": "Tool has no executable handler."
+                "error": "Tool not found."
+            }
+
+        # 2. Permission check (before validation or handler)
+        try:
+            if self.permissions is None:
+                raise ToolPermissionError(
+                    "Permission manager is not configured."
+                )
+
+            self.permissions.check_permission(
+                tool_name,
+                channel
+            )
+
+        except Exception as exc:
+            return {
+                "success": False,
+                "tool": tool_name,
+                "result": None,
+                "error": str(exc)
+            }
+
+        # 3. Validate arguments
+        try:
+            parameters = tool.get("parameters", {})
+
+            if not isinstance(parameters, dict):
+                raise ToolValidationError(
+                    "Tool schema must be a dictionary."
+                )
+
+            if not parameters:
+                parameters = {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": False
+                }
+
+            self.validator.validate(
+                arguments,
+                parameters
+            )
+
+        except Exception as exc:
+            return {
+                "success": False,
+                "tool": tool_name,
+                "result": None,
+                "error": str(exc)
             }
 
         # 4. Execute handler
-        try:
+        handler = tool.get("handler")
 
+        if not callable(handler):
+            return {
+                "success": False,
+                "tool": tool_name,
+                "result": None,
+                "error": "Tool handler is not callable."
+            }
+
+        try:
             result = handler(**arguments)
 
             return {
@@ -80,13 +124,10 @@ class ToolExecutor(object):
                 "error": None
             }
 
-        except Exception as error:
-
+        except Exception as exc:
             return {
                 "success": False,
                 "tool": tool_name,
                 "result": None,
-                "error": "Tool execution failed: {}".format(
-                    str(error)
-                )
+                "error": str(exc)
             }
