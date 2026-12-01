@@ -178,7 +178,8 @@ def _validate_messages(messages):
     allowed_roles = (
         "system",
         "user",
-        "assistant"
+        "assistant",
+        "tool"
     )
 
     total_chars = 0
@@ -191,35 +192,109 @@ def _validate_messages(messages):
             )
 
         role = message.get("role")
-        content = message.get("content")
 
         if role not in allowed_roles:
             raise InvalidInputError(
                 "Invalid message role."
             )
 
-        if not isinstance(content, str):
-            raise InvalidInputError(
-                "Message content must be text."
+        content = message.get("content")
+
+        # Tool result message
+        if role == "tool":
+
+            if not isinstance(content, str):
+                raise InvalidInputError(
+                    "Tool message content must be text."
+                )
+
+            if not content.strip():
+                raise InvalidInputError(
+                    "Tool message content cannot be empty."
+                )
+
+            tool_call_id = message.get(
+                "tool_call_id"
             )
 
-        if not content.strip():
-            raise InvalidInputError(
-                "Message content cannot be empty."
-            )
+            if (
+                not isinstance(tool_call_id, str)
+                or not tool_call_id.strip()
+            ):
+                raise InvalidInputError(
+                    "Tool message requires tool_call_id."
+                )
 
-        if len(content) > MAX_SINGLE_MESSAGE_CHARS:
+        # Assistant message containing tool calls
+        elif role == "assistant" and message.get("tool_calls"):
+
+            if content is not None and not isinstance(content, str):
+                raise InvalidInputError(
+                    "Assistant content must be text or None."
+                )
+
+            tool_calls = message.get("tool_calls")
+
+            if not isinstance(tool_calls, list):
+                raise InvalidInputError(
+                    "Tool calls must be a list."
+                )
+
+            if not tool_calls:
+                raise InvalidInputError(
+                    "Tool calls cannot be empty."
+                )
+
+        # Normal system/user/assistant messages
+        else:
+
+            if not isinstance(content, str):
+                raise InvalidInputError(
+                    "Message content must be text."
+                )
+
+            if not content.strip():
+                raise InvalidInputError(
+                    "Message content cannot be empty."
+                )
+
+        content_size = (
+            len(content)
+            if isinstance(content, str)
+            else 0
+        )
+
+        total_chars += content_size
+
+        # Include Tool Calls in message size limits
+        tool_calls = message.get("tool_calls")
+
+        if tool_calls is not None:
+
+            try:
+                tool_calls_size = len(
+                    json.dumps(
+                        tool_calls,
+                        ensure_ascii=False
+                    )
+                )
+
+            except (TypeError, ValueError):
+                raise InvalidInputError(
+                    "Tool calls cannot be serialized."
+                )
+
+            total_chars += tool_calls_size
+
+        if content_size > MAX_SINGLE_MESSAGE_CHARS:
             raise InvalidInputError(
                 "Message is too large."
             )
 
-        total_chars += len(content)
-
-    if total_chars > MAX_TOTAL_MESSAGE_CHARS:
-        raise InvalidInputError(
-            "Total message size is too large."
-        )
-
+        if total_chars > MAX_TOTAL_MESSAGE_CHARS:
+            raise InvalidInputError(
+                "Total message size is too large."
+            )
 
 # ---------------------------------------------------------
 # Tool Validation
