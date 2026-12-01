@@ -24,3 +24,6 @@ class AppContextProvider(object):
 
     def get_filters(self):
         return dict(self.app.applied or {})
+        
+    def has_active_dataset(self):
+        return self.app.dataset is not None
