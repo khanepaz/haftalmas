@@ -20,6 +20,7 @@ This module does NOT execute tools.
 """
 
 import json
+import os
 import socket
 import ssl
 import urllib.request
@@ -700,9 +701,36 @@ def _send_request(endpoint, api_key, payload, timeout):
 
     try:
 
+        # Locate project root
+        project_root = os.path.dirname(
+            os.path.dirname(
+                os.path.dirname(
+                    os.path.abspath(__file__)
+                )
+            )
+        )
+
+        # Locate CA certificate bundle
+        ca_file = os.path.join(
+            project_root,
+            "config",
+            "cacert.pem"
+        )
+
+        if not os.path.isfile(ca_file):
+            raise ConnectionErrorLLM(
+                "CA certificate file not found."
+            )
+
+        # Create verified SSL context
+        ssl_context = ssl.create_default_context(
+            cafile=ca_file
+        )
+
         response = urllib.request.urlopen(
             request,
-            timeout=timeout
+            timeout=timeout,
+            context=ssl_context
         )
 
         try:
@@ -816,7 +844,6 @@ def _send_request(endpoint, api_key, payload, timeout):
         raise ConnectionErrorLLM(
             "Unexpected connection error."
         )
-
 
 # ---------------------------------------------------------
 # Main Chat Function
