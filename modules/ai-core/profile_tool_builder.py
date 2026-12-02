@@ -36,6 +36,14 @@ def build_profile_tools(context):
             allowed_channels=["desktop"]
         )
 
+        # Permission for parameter analysis tool.
+
+        permissions.set_policy(
+            "analyze_parameter",
+            enabled=True,
+            allowed_channels=["desktop"]
+        )
+
     elif profile == "color":
 
         register_color_tools(
