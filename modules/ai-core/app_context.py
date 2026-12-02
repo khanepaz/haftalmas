@@ -20,10 +20,14 @@ class AppContextProvider(object):
         return self.app.line_name
 
     def get_records(self):
-        return list(self.app.filtered or [])
+
+         if not self.has_active_dataset():
+              return None
+
+         return list(self.app.filtered or [])
 
     def get_filters(self):
         return dict(self.app.applied or {})
-        
+
     def has_active_dataset(self):
         return self.app.dataset is not None
