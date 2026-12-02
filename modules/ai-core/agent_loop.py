@@ -431,7 +431,7 @@ class AgentLoop(object):
                 "error": str(error)
             }
 
-        # Execute only after permission confirmation.
+    # Execute only after permission confirmation.
 
         try:
 
@@ -439,6 +439,19 @@ class AgentLoop(object):
                 tool_name,
                 arguments
             )
+
+        # Temporary debug logging.
+
+            try:
+
+                print("\n========== AI TOOL EXECUTION ==========")
+                print("TOOL NAME:", tool_name)
+                print("TOOL ARGUMENTS:", arguments)
+                print("TOOL RESULT:", result)
+                print("=======================================\n")
+
+            except Exception:
+                pass
 
             return result
 
@@ -449,7 +462,7 @@ class AgentLoop(object):
                 "tool": tool_name,
                 "result": None,
                 "error": str(error)
-            }
+            }    
 
     # -----------------------------------------------------
     # Result Serialization
