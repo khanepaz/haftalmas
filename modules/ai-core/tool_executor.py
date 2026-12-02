@@ -1,3 +1,4 @@
+
 # -*- coding: utf-8 -*-
 
 """
@@ -35,8 +36,10 @@ class ToolExecutor(object):
             }
 
         # 1. Find the tool
+
         try:
             tool = self.registry.get_tool(tool_name)
+
         except Exception as exc:
             return {
                 "success": False,
@@ -53,7 +56,8 @@ class ToolExecutor(object):
                 "error": "Tool not found."
             }
 
-        # 2. Permission check (before validation or handler)
+        # 2. Permission check
+
         try:
             if self.permissions is None:
                 raise ToolPermissionError(
@@ -74,6 +78,7 @@ class ToolExecutor(object):
             }
 
         # 3. Validate arguments
+
         try:
             parameters = tool.get("parameters", {})
 
@@ -104,6 +109,7 @@ class ToolExecutor(object):
             }
 
         # 4. Execute handler
+
         handler = tool.get("handler")
 
         if not callable(handler):
@@ -117,11 +123,28 @@ class ToolExecutor(object):
         try:
             result = handler(**arguments)
 
+            # Respect the handler's business-level status.
+
+            if (
+                isinstance(result, dict)
+                and "success" in result
+            ):
+                operation_success = bool(
+                    result.get("success")
+                )
+            else:
+                operation_success = True
+
+            error_message = None
+
+            if not operation_success:
+                error_message = result.get("error")
+
             return {
-                "success": True,
+                "success": operation_success,
                 "tool": tool_name,
                 "result": result,
-                "error": None
+                "error": error_message
             }
 
         except Exception as exc:
