@@ -8,39 +8,31 @@ from modules.ai_core.tool_executor import ToolExecutor
 
 class FakeApp(object):
 
-    def __init__(self, profile):
+    def __init__(self, profile, dataset_active=True, records=None):
 
         self.profile = profile
         self.line_name = "Test-Line"
-        self.dataset = object()
+        self.dataset = object() if dataset_active else None
         self.applied = {}
 
-        self.filtered = [
-            {
-                "ys": 300,
-                "uts": 400,
-                "el": 25,
-                "delta_e": 0.8,
-                "gloss": 65,
-                "top_thickness": 18
-            },
-            {
-                "ys": 320,
-                "uts": 420,
-                "el": 30,
-                "delta_e": 1.2,
-                "gloss": 70,
-                "top_thickness": 20
-            }
-        ]
+        if records is None:
+            records = []
+
+        self.filtered = records
 
 
-def test_profile(profile):
+def test_profile(profile, dataset_active, records, test_name):
 
-    print("\n" + "=" * 40)
+    print("\n" + "=" * 50)
+    print("TEST:", test_name)
     print("PROFILE:", profile)
 
-    app = FakeApp(profile)
+    app = FakeApp(
+        profile,
+        dataset_active=dataset_active,
+        records=records
+    )
+
     context = AppContextProvider(app)
 
     registry, permissions = build_profile_tools(context)
@@ -64,5 +56,21 @@ def test_profile(profile):
         print("ERROR:", result.get("error"))
 
 
-test_profile("steel")
-test_profile("color")
+# Test 1: No active dataset
+
+test_profile(
+    "steel",
+    False,
+    [],
+    "NO ACTIVE DATASET"
+)
+
+
+# Test 2: Active dataset, but no matching records
+
+test_profile(
+    "color",
+    True,
+    [],
+    "EMPTY FILTERED DATASET"
+)
