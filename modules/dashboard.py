@@ -8,6 +8,7 @@ import io
 import os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
+import threading
 
 from . import analytics
 from . import color_analytics as ca
@@ -234,6 +235,236 @@ class Page(tk.Frame):
     def refresh(self):
         pass
 
+
+class AIAssistantPage(Page):
+
+    def __init__(self, parent, app):
+        Page.__init__(self, parent, app)
+
+        self.history = []
+        self.busy = False
+
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+
+        header = tk.Frame(self, bg=BG)
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+
+        title_label(
+            header,
+            u"AI Assistant"
+        ).pack(side="left")
+
+        self.status = tk.Label(
+            header,
+            text=u"Ready",
+            bg=BG,
+            fg=MUTED,
+            font=FONT_SMALL
+        )
+        self.status.pack(side="right")
+
+        self.output = tk.Text(
+            self,
+            wrap="word",
+            bg=PANEL,
+            fg=TEXT,
+            insertbackground=TEXT,
+            font=FONT,
+            relief="flat",
+            padx=12,
+            pady=12,
+            state="disabled"
+        )
+        self.output.grid(
+            row=1,
+            column=0,
+            sticky="nsew"
+        )
+
+        bottom = tk.Frame(self, bg=BG)
+        bottom.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+            pady=(8, 0)
+        )
+
+        bottom.columnconfigure(0, weight=1)
+
+        self.question = tk.StringVar()
+
+        self.entry = ttk.Entry(
+            bottom,
+            textvariable=self.question
+        )
+        self.entry.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=(0, 8)
+        )
+
+        self.entry.bind(
+            "<Return>",
+            lambda event: self.send()
+        )
+
+        self.send_button = ttk.Button(
+            bottom,
+            text=u"Send",
+            style="Accent.TButton",
+            command=self.send
+        )
+        self.send_button.grid(
+            row=0,
+            column=1
+        )
+
+    def _append(self, text):
+
+        self.output.configure(state="normal")
+
+        self.output.insert(
+            "end",
+            text + u"\n\n"
+        )
+
+        self.output.see("end")
+        self.output.configure(state="disabled")
+
+    
+    def send(self):
+
+        message = self.question.get().strip()
+
+        if not message or self.busy:
+            return
+
+        if self.app.dataset is None:
+            self._append(u"System:\nNo active dataset.")
+            return
+
+        # Capture current application state.
+        profile = self.app.profile
+        records = list(self.app.filtered or [])
+        history = list(self.history)
+
+        self.question.set(u"")
+        self.busy = True
+        self.send_button.configure(state="disabled")
+        self.status.configure(text=u"Thinking...")
+
+        self._append(u"You:\n" + message)
+
+        def worker():
+
+            try:
+                from modules.ai_core import agent_engine
+                from modules.ai_core.profile_tool_builder import build_profile_tools
+                from modules.ai_core.tool_executor import ToolExecutor
+
+                class RequestContext(object):
+
+                    def __init__(self, profile, records):
+                        self.profile = profile
+                        self.records = records
+
+                    def get_profile(self):
+                        return self.profile
+
+                    def get_records(self):
+                        return list(self.records)
+
+                context = RequestContext(profile, records)
+
+                registry, permissions = build_profile_tools(context)
+
+                executor = ToolExecutor(
+                    registry,
+                    permissions
+                )
+
+                system_prompt = (
+                    "You are Haft Almas AI Assistant. "
+                    "The active profile is: {0}. "
+                    "The active line is: {1}. "
+                    "The current filtered record count is: {2}. "
+                    "Use the available tools for statistical calculations. "
+                    "Never invent numerical results."
+                ).format(
+                    profile,
+                    self.app.line_name,
+                    len(records)
+                )
+
+                result = agent_engine.run(
+                    user_message=message,
+                    channel="desktop",
+                    history=history,
+                    system_prompt=system_prompt,
+                    registry=registry,
+                    executor=executor,
+                    permission_manager=permissions
+                )
+
+            except Exception as error:
+
+                result = {
+                    "success": False,
+                    "answer": None,
+                    "error": str(error)
+                }
+
+            self.app.root.after(
+                0,
+                lambda: self._finish_request(message, result)
+            )
+
+        thread = threading.Thread(target=worker)
+        thread.daemon = True
+        thread.start()
+
+    def _finish_request(self, message, result):
+
+        self.busy = False
+        print("AI TOOL CALLS:", result.get("tool_calls_count"))
+        print("AI TOOL CYCLES:", result.get("tool_cycles"))
+        print("AI ERROR:", result.get("error"))
+        self.send_button.configure(state="normal")
+        self.status.configure(text=u"Ready")
+
+        if result.get("success"):
+
+            answer = result.get("answer") or u"No response."
+
+            self._append(
+                u"AI Assistant:\n" + answer
+            )
+
+            self.history.append({
+                "role": "user",
+                "content": message
+            })
+
+            self.history.append({
+                "role": "assistant",
+                "content": answer
+            })
+
+            self.history = self.history[-20:]
+
+        else:
+
+            error = result.get("error") or u"Unknown error."
+
+            self._append(
+                u"AI Error:\n" + error
+            )
+
+
+    def refresh(self):
+        pass
 
 # ================================================================ Dashboard
 
@@ -1198,9 +1429,9 @@ class UserManagerPage(Page):
 PAGE_CLASSES = {
     "dashboard": DashboardPage, "charts": ChartsPage, "compare": ComparePage,
     "stats": StatisticsPage, "quality": QualityPage, "specs": SpecsPage,
-    "export": ExportPage, "lines": LineManagerPage, "users": UserManagerPage,
+    "export": ExportPage, "lines": LineManagerPage, "users": UserManagerPage,"ai": AIAssistantPage,
 }
-NAV_COMMON = [("dashboard", u"Dashboard"), ("charts", u"Charts"), ("compare", u"Compare / Pivot"),
+NAV_COMMON = [("dashboard", u"Dashboard"), ("ai", u"AI Assistant"), ("charts", u"Charts"), ("compare", u"Compare / Pivot"),
               ("stats", u"Statistics"), ("quality", u"Data Quality"), ("specs", u"Specs / Cp-Cpk"),
               ("export", u"Export")]
 NAV_STEEL = [NAV_COMMON[0], ("qc", u"Production & QC")] + NAV_COMMON[1:]
@@ -1522,6 +1753,35 @@ class HaftAlmasApp(object):
                 for k in self.nav_buttons:
                     self._style_nav(k, k == self.current_key, False)
 
+
+    def _configure_ai_tools(self):
+
+        from modules.ai_core.app_context import AppContextProvider
+        from modules.ai_core.profile_tool_builder import build_profile_tools
+        from modules.ai_core.tool_executor import ToolExecutor
+
+        # Connect AI tools to the current application state.
+
+        self.ai_context = AppContextProvider(self)
+
+        # Build tools for the active profile.
+
+        self.ai_registry, self.ai_permissions = (
+            build_profile_tools(self.ai_context)
+        )
+
+        # Create the tool executor.
+
+        self.ai_executor = ToolExecutor(
+            self.ai_registry,
+            self.ai_permissions
+        )
+        print("AI PROFILE:", self.ai_context.get_profile())
+        print("AI REGISTERED TOOLS:", self.ai_registry.list_tools())
+        print("AI ACTIVE DATASET:", self.ai_context.has_active_dataset())
+        print("AI FILTERED RECORD COUNT:", len(self.ai_context.get_records() or []))
+
+
     def load_line(self, name):
         self.line_name = name
         self.line_cfg = self.dm.get_line(name) or {}
@@ -1539,6 +1799,7 @@ class HaftAlmasApp(object):
         self._update_filter_choices()
         self.reset_filters(apply=False)
         self.apply_filters(silent=True)
+        self._configure_ai_tools()
         if self.current_page is None and self.current_key and self.nav_buttons:
             self.navigate(self.current_key)
 
@@ -1650,6 +1911,7 @@ class HaftAlmasApp(object):
             self.applied[key] = None if cb.get() in (ALL, u"") else cb.get()
         recs = self.dataset.records if self.dataset else []
         self.filtered = analytics.filter_records(recs, **self.applied)
+        print("FILTERED RECORDS:", len(self.filtered))
         self._update_status()
         self.refresh_current()
 
