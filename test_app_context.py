@@ -31,3 +31,10 @@ print("RECORDS:", context.get_records())
 print("FILTERS:", context.get_filters())
 print("RECORD COUNT:", len(context.get_records()))
 print("ACTIVE DATASET:", context.has_active_dataset())
+
+print("\n--- NO DATASET TEST ---")
+
+app.dataset = None
+
+print("ACTIVE DATASET:", context.has_active_dataset())
+print("RECORDS:", context.get_records())
