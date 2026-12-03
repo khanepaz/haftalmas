@@ -65,7 +65,7 @@ def descriptive_stats(vals):
 def filter_records(records, date_from=None, date_to=None, **equals):
     """Dates are Gregorian 'YYYY-MM-DD' strings. Empty filter = no filter.
     Any other keyword (grade=..., ral=..., supplier=...) is an equality filter."""
-    wanted = [(k, v) for k, v in equals.items() if v]
+    wanted = [(k, v) for k, v in equals.items() if v is not None and v != ""]
     out = []
     for r in records:
         if date_from or date_to:
