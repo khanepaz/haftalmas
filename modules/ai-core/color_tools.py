@@ -3,28 +3,36 @@
 
 """
 Color Profile AI Tools
-Provides statistical summaries for currently filtered color records.
+
+Handlers for Color profile tools.
+
+Tool definitions are loaded from tool_catalog.py.
+
 Python 3.5 compatible.
 """
 
 from modules import analytics
 
+from modules.ai_core.tool_catalog import (
+    get_tool_catalog
+)
+
 
 def register_color_tools(registry, records_provider):
+
+    # -----------------------------------------------------
+    # Handler: Color Summary
+    # -----------------------------------------------------
 
     def get_color_summary():
 
         records = records_provider()
-
-        # No active dataset.
 
         if records is None:
             return {
                 "success": False,
                 "error": "No active dataset."
             }
-
-        # Dataset exists, but filters returned no records.
 
         if len(records) == 0:
             return {
@@ -39,41 +47,53 @@ def register_color_tools(registry, records_provider):
             "properties": {}
         }
 
-        # Calculate statistics for each color property.
-
         for field in ("delta_e", "gloss", "top_thickness"):
 
             vals = analytics.values(records, field)
 
             stats = analytics.descriptive_stats(vals)
 
-            # Explicit data quality information.
-
             stats["valid_count"] = len(vals)
-
-            stats["missing_count"] = (
-                len(records) - len(vals)
-            )
+            stats["missing_count"] = len(records) - len(vals)
 
             result["properties"][field] = stats
 
         return result
 
-    registry.register_tool(
-        name="get_color_summary",
-        description=(
-            "Get descriptive statistics of Delta E, Gloss "
-            "and Top Thickness from the currently filtered "
-            "color profile records. The result includes "
-            "total record count, valid count and missing "
-            "count for each property."
-        ),
-        parameters={
-            "type": "object",
-            "properties": {},
-            "required": []
-        },
-        handler=get_color_summary
+    # -----------------------------------------------------
+    # Handler Mapping
+    # -----------------------------------------------------
+
+    handlers = {
+        "get_color_summary": get_color_summary
+    }
+
+    # -----------------------------------------------------
+    # Register from Catalog
+    # -----------------------------------------------------
+
+    catalog = get_tool_catalog(
+        profile="color"
     )
+
+    for tool_definition in catalog:
+
+        handler_key = tool_definition["handler_key"]
+
+        handler = handlers.get(handler_key)
+
+        if handler is None:
+            raise ValueError(
+                "No handler found for tool: {}".format(
+                    handler_key
+                )
+            )
+
+        registry.register_tool(
+            name=tool_definition["name"],
+            description=tool_definition["description"],
+            parameters=tool_definition["parameters"],
+            handler=handler
+        )
 
     return registry
