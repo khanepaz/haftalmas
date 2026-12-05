@@ -236,6 +236,7 @@ class Page(tk.Frame):
         pass
 
 
+
 class AIAssistantPage(Page):
 
     def __init__(self, parent, app):
@@ -247,6 +248,7 @@ class AIAssistantPage(Page):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
+        # Header
         header = tk.Frame(self, bg=BG)
         header.grid(row=0, column=0, sticky="ew", pady=(0, 8))
 
@@ -264,24 +266,124 @@ class AIAssistantPage(Page):
         )
         self.status.pack(side="right")
 
+        # Conversation area
+        chat_frame = tk.Frame(self, bg=PANEL)
+        chat_frame.grid(row=1, column=0, sticky="nsew")
+        chat_frame.columnconfigure(0, weight=1)
+        chat_frame.rowconfigure(0, weight=1)
+
         self.output = tk.Text(
-            self,
+            chat_frame,
             wrap="word",
             bg=PANEL,
             fg=TEXT,
             insertbackground=TEXT,
-            font=FONT,
+            font=(FONT_FAMILY, 11),
             relief="flat",
-            padx=12,
-            pady=12,
+            borderwidth=0,
+            padx=16,
+            pady=14,
+            spacing1=4,
+            spacing3=8,
             state="disabled"
         )
+
         self.output.grid(
-            row=1,
+            row=0,
             column=0,
             sticky="nsew"
         )
 
+        scrollbar = ttk.Scrollbar(
+            chat_frame,
+            orient="vertical",
+            command=self.output.yview
+        )
+        scrollbar.grid(
+            row=0,
+            column=1,
+            sticky="ns"
+        )
+
+        self.output.configure(
+            yscrollcommand=scrollbar.set
+        )
+
+        # Message styles
+        self.output.tag_configure(
+            "user_title",
+            foreground=ACCENT,
+            font=(FONT_FAMILY, 10, "bold"),
+            justify="right",
+            rmargin=12,
+            spacing1=10,
+            spacing3=3
+        )
+
+        self.output.tag_configure(
+            "user_body",
+            foreground=TEXT,
+            background=PANEL2,
+            font=(FONT_FAMILY, 11),
+            justify="right",
+            lmargin1=24,
+            lmargin2=24,
+            rmargin=12,
+            spacing1=5,
+            spacing3=12
+        )
+
+        self.output.tag_configure(
+            "ai_title",
+            foreground=GOOD,
+            font=(FONT_FAMILY, 10, "bold"),
+            justify="right",
+            lmargin1=12,
+            rmargin=24,
+            spacing1=10,
+            spacing3=3
+        )
+
+        self.output.tag_configure(
+            "ai_body",
+            foreground=TEXT,
+            font=(FONT_FAMILY, 11),
+            justify="right",
+            lmargin1=12,
+            lmargin2=12,
+            rmargin=24,
+            spacing1=5,
+            spacing3=12
+        )
+
+        self.output.tag_configure(
+            "system_title",
+            foreground=WARN,
+            font=(FONT_FAMILY, 10, "bold"),
+            justify="right"
+        )
+
+        self.output.tag_configure(
+            "system_body",
+            foreground=TEXT,
+            font=(FONT_FAMILY, 11),
+            justify="right",
+            lmargin1=12,
+            rmargin=12,
+            spacing3=10
+        )
+
+        self.output.tag_configure(
+            "error_body",
+            foreground=BAD,
+            font=(FONT_FAMILY, 11),
+            justify="right",
+            lmargin1=12,
+            rmargin=12,
+            spacing3=10
+        )
+
+        # Input area
         bottom = tk.Frame(self, bg=BG)
         bottom.grid(
             row=2,
@@ -289,20 +391,22 @@ class AIAssistantPage(Page):
             sticky="ew",
             pady=(8, 0)
         )
-
         bottom.columnconfigure(0, weight=1)
 
         self.question = tk.StringVar()
 
         self.entry = ttk.Entry(
             bottom,
-            textvariable=self.question
+            textvariable=self.question,
+            justify="right",
+            font=(FONT_FAMILY, 11)
         )
         self.entry.grid(
             row=0,
             column=0,
             sticky="ew",
-            padx=(0, 8)
+            padx=(0, 8),
+            ipady=5
         )
 
         self.entry.bind(
@@ -321,19 +425,82 @@ class AIAssistantPage(Page):
             column=1
         )
 
-    def _append(self, text):
+    # Prepare text only for visual display.
+    # Original message and conversation history remain unchanged.
+    def _prepare_display_text(self, text):
+
+        try:
+            import arabic_reshaper
+            from bidi.algorithm import get_display
+
+            lines = text.split(u"\n")
+            result = []
+
+            for line in lines:
+
+                if not line.strip():
+                    result.append(line)
+                    continue
+
+                reshaped = arabic_reshaper.reshape(line)
+
+                displayed = get_display(
+                    reshaped,
+                    base_dir="R"
+                )
+
+                result.append(displayed)
+
+            return u"\n".join(result)
+
+        except ImportError:
+            return text
+
+        except Exception as error:
+            print("BIDI DISPLAY ERROR:", error)
+            return text
+
+    def _append(self, role, content):
 
         self.output.configure(state="normal")
 
+        if role == "user":
+            title = u"You"
+            title_tag = "user_title"
+            body_tag = "user_body"
+
+        elif role == "assistant":
+            title = u"AI Assistant"
+            title_tag = "ai_title"
+            body_tag = "ai_body"
+
+        elif role == "error":
+            title = u"AI Error"
+            title_tag = "system_title"
+            body_tag = "error_body"
+
+        else:
+            title = u"System"
+            title_tag = "system_title"
+            body_tag = "system_body"
+
+        display_content = self._prepare_display_text(content)
+
         self.output.insert(
             "end",
-            text + u"\n\n"
+            title + u"\n",
+            title_tag
+        )
+
+        self.output.insert(
+            "end",
+            display_content + u"\n\n",
+            body_tag
         )
 
         self.output.see("end")
         self.output.configure(state="disabled")
 
-    
     def send(self):
 
         message = self.question.get().strip()
@@ -342,7 +509,10 @@ class AIAssistantPage(Page):
             return
 
         if self.app.dataset is None:
-            self._append(u"System:\nNo active dataset.")
+            self._append(
+                "system",
+                u"No active dataset."
+            )
             return
 
         # Capture current application state.
@@ -352,10 +522,14 @@ class AIAssistantPage(Page):
 
         self.question.set(u"")
         self.busy = True
-        self.send_button.configure(state="disabled")
-        self.status.configure(text=u"Thinking...")
 
-        self._append(u"You:\n" + message)
+        self.send_button.configure(state="disabled")
+        self.status.configure(text="Thinking...")
+
+        self._append(
+            "user",
+            message
+        )
 
         def worker():
 
@@ -428,18 +602,21 @@ class AIAssistantPage(Page):
     def _finish_request(self, message, result):
 
         self.busy = False
+
         print("AI TOOL CALLS:", result.get("tool_calls_count"))
         print("AI TOOL CYCLES:", result.get("tool_cycles"))
         print("AI ERROR:", result.get("error"))
+
         self.send_button.configure(state="normal")
-        self.status.configure(text=u"Ready")
+        self.status.configure(text="Ready")
 
         if result.get("success"):
 
             answer = result.get("answer") or u"No response."
 
             self._append(
-                u"AI Assistant:\n" + answer
+                "assistant",
+                answer
             )
 
             self.history.append({
@@ -459,13 +636,12 @@ class AIAssistantPage(Page):
             error = result.get("error") or u"Unknown error."
 
             self._append(
-                u"AI Error:\n" + error
+                "error",
+                error
             )
-
 
     def refresh(self):
         pass
-
 # ================================================================ Dashboard
 
 class DashboardPage(Page):
