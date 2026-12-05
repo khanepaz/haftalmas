@@ -16,33 +16,52 @@ def register_data_overview_tool(registry, context):
 
         profile = context.get_profile()
 
-        records = list(
+        filtered_records = list(
             context.get_records() or []
         )
+
+        # Get the complete dataset when available.
+
+        if hasattr(context, "get_all_records"):
+            all_records = list(
+                context.get_all_records() or []
+            )
+        else:
+            all_records = list(filtered_records)
+
+        # Get rejected record count when available.
+
+        rejected_records = None
+
+        if hasattr(context, "get_rejected_records"):
+            rejected_records = context.get_rejected_records()
 
         fields = list(
             profiles.FIELDS.get(profile, [])
         )
 
-        # Remove fields that have no actual values.
+        # Remove fields that have no actual values
+        # in the filtered records.
 
         fields = [
             field for field in fields
             if any(
                 field in record and
                 record.get(field) not in (None, "")
-                for record in records
+                for record in filtered_records
             )
         ]
 
         # Detect additional weight fields.
 
         for field in ("weight_t", "weight"):
+
             if any(
                 field in record and
                 record.get(field) not in (None, "")
-                for record in records
-        ):
+                for record in filtered_records
+            ):
+
                 if field not in fields:
                     fields.append(field)
 
@@ -52,7 +71,8 @@ def register_data_overview_tool(registry, context):
 
             valid_count = 0
 
-            for record in records:
+            for record in filtered_records:
+
                 value = record.get(field)
 
                 if value is not None and value != "":
@@ -60,12 +80,14 @@ def register_data_overview_tool(registry, context):
 
             field_stats[field] = {
                 "valid_count": valid_count,
-                "missing_count": len(records) - valid_count
+                "missing_count": (
+                    len(filtered_records) - valid_count
+                )
             }
 
         dates = [
             record.get("date")
-            for record in records
+            for record in filtered_records
             if record.get("date")
         ]
 
@@ -78,16 +100,11 @@ def register_data_overview_tool(registry, context):
             "success": True,
             "profile": profile,
 
-            # These are the records currently available
-            # through RequestContext, not necessarily
-            # the complete original dataset.
+            "total_records": len(all_records),
+            "filtered_records": len(filtered_records),
+            "record_count": len(filtered_records),
 
-            "record_count": len(records),
-            "filtered_records": len(records),
-
-            # Not available in the current RequestContext.
-            "total_records": None,
-            "rejected_records": None,
+            "rejected_records": rejected_records,
 
             "date_range": date_range,
             "fields": field_stats,
@@ -97,15 +114,16 @@ def register_data_overview_tool(registry, context):
                 "weight" in fields
             ),
 
-            "data_scope": "current_records"
+            "data_scope": "filtered_records"
         }
 
     registry.register_tool(
         name="get_data_overview",
         description=(
-            "Get an overview of the records currently available "
-            "to the AI Agent, including profile, record count, "
-            "date range, available fields and missing value counts."
+            "Get an overview of the active dataset and its "
+            "filtered records, including total record count, "
+            "filtered count, date range, available fields "
+            "and missing value counts."
         ),
         parameters={
             "type": "object",
