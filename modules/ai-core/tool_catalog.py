@@ -456,12 +456,198 @@ TOOL_CATALOG = [
 
         "parameters": {
             "type": "object",
-            "properties": {},
-            "required": []
+            "properties": {
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"]
+                }
+            },
+            "required": [],
+            "additionalProperties": False
         },
 
         "handler_key": "get_color_summary"
-    }
+    },
+
+    {
+        "name": "analyze_color_parameter",
+        "profile": "color",
+        "category": "appearance",
+
+        "description": (
+            "Analyze a numeric color quality parameter. "
+            "Supported fields: delta_e, gloss, top_thickness, "
+            "thickness, bend, bend_adhesive, mek and weight_t. "
+            "Supported analyses: descriptive and outliers. "
+            "Outliers are detected using the IQR method."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "field": {
+                    "type": "string",
+                    "enum": [
+                        "delta_e",
+                        "gloss",
+                        "top_thickness",
+                        "thickness",
+                        "bend",
+                        "bend_adhesive",
+                        "mek",
+                        "weight_t"
+                    ]
+                },
+
+                "analysis": {
+                    "type": "string",
+                    "enum": [
+                        "descriptive",
+                        "outliers"
+                    ]
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ]
+                }
+
+            },
+
+            "required": ["field"],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_color_parameter"
+    },
+
+    {
+        "name": "analyze_color_by_group",
+        "profile": "color",
+        "category": "appearance",
+
+        "description": (
+            "Analyze color production and quality metrics "
+            "grouped by RAL, supplier, grade, thickness band "
+            "or defect cause. Supported metrics include tons, "
+            "coils, downgrade, defect and numeric color parameters."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "group_field": {
+                    "type": "string",
+                    "enum": [
+                        "ral",
+                        "supplier",
+                        "grade",
+                        "thk_band",
+                        "cause1",
+                        "cause2"
+                    ]
+                },
+
+                "metric": {
+                    "type": "string",
+                    "enum": [
+                        "tons",
+                        "coils",
+                        "downgrade",
+                        "defect",
+                        "delta_e",
+                        "gloss",
+                        "top_thickness",
+                        "thickness",
+                        "bend",
+                        "bend_adhesive",
+                        "mek",
+                        "weight_t"
+                    ]
+                },
+
+                "measure": {
+                    "type": "string",
+                    "enum": ["tons", "coils"]
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"]
+                }
+
+            },
+
+            "required": ["group_field"],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_color_by_group"
+    },
+
+    {
+        "name": "analyze_color_pareto",
+        "profile": "color",
+        "category": "quality",
+
+        "description": (
+            "Analyze color downgrade or defect causes using "
+            "Pareto analysis. Supports main cause, second cause "
+            "or both causes. Results include value, percentage "
+            "and cumulative percentage."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "cause1",
+                        "cause2",
+                        "both"
+                    ]
+                },
+
+                "measure": {
+                    "type": "string",
+                    "enum": [
+                        "tons",
+                        "coils"
+                    ]
+                },
+
+                "cause_scope": {
+                    "type": "string",
+                    "enum": [
+                        "downgraded",
+                        "defects"
+                    ]
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ]
+                }
+
+            },
+
+            "required": [],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_color_pareto"
+    },
+
 
 ]
 
