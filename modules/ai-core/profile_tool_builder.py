@@ -31,6 +31,7 @@ def build_profile_tools(context):
     permissions = ToolPermissionManager()
 
     records_provider = context.get_records
+    all_records_provider = context.get_all_records
 
     # Load Profile Tools from Central Catalog
 
@@ -51,7 +52,8 @@ def build_profile_tools(context):
 
         register_lab_tools(
             registry,
-            records_provider
+            records_provider,
+            all_records_provider
         )
 
     elif profile == "color":
