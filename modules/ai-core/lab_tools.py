@@ -13,7 +13,7 @@ Tool handlers remain in this module.
 Python 3.5 compatible.
 """
 
-from modules import analytics
+from modules import analytics, color_analytics
 
 from modules.ai_core.tool_catalog import (
     get_steel_tool_catalog
@@ -1035,6 +1035,141 @@ def register_lab_tools(
             )
         }
 
+
+    # =====================================================
+    # TOOL: STEEL TIME SERIES ANALYSIS
+    # =====================================================
+
+    def analyze_steel_trend(
+        metric,
+        period="month",
+        group_field="none",
+        measure="tons",
+        top_n=6,
+        scope="filtered"
+    ):
+
+        allowed_metrics = (
+            "ys",
+            "uts",
+            "el",
+            "thickness",
+            "hr_thickness",
+            "reduction"
+        )
+
+        allowed_group_fields = (
+            "none",
+            "grade",
+            "hr_grade",
+            "hr_mark",
+            "qgrade"
+        )
+
+        if metric not in allowed_metrics:
+            return {
+                "success": False,
+                "error": "Unsupported metric: {}".format(metric)
+            }
+
+        if period not in ("day", "week", "month"):
+            return {
+                "success": False,
+                "error": "Unsupported period."
+            }
+
+        if group_field not in allowed_group_fields:
+            return {
+                "success": False,
+                "error": "Unsupported group field."
+            }
+
+        if measure not in ("tons", "coils"):
+            return {
+                "success": False,
+                "error": "Measure must be tons or coils."
+            }
+
+        if (
+            not isinstance(top_n, int)
+            or isinstance(top_n, bool)
+            or top_n < 1
+            or top_n > 12
+        ):
+            return {
+                "success": False,
+                "error": "top_n must be between 1 and 12."
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available.",
+                "record_count": 0
+            }
+
+        split_key = (
+            None if group_field == "none"
+            else group_field
+        )
+
+        labels, series_rows = (
+            color_analytics.period_series(
+                records,
+                period,
+                split_key,
+                metric,
+                measure,
+                top_n
+            )
+        )
+
+        series = []
+
+        for name, values in series_rows:
+            series.append({
+                "name": name,
+                "values": values
+            })
+
+        dated_count = sum(
+            1 for record in records
+            if record.get("date")
+        )
+
+        return {
+            "success": True,
+            "scope": scope,
+            "metric": metric,
+            "period": period,
+            "group_field": group_field,
+            "measure": measure,
+            "record_count": len(records),
+            "dated_record_count": dated_count,
+            "missing_date_count": (
+                len(records) - dated_count
+            ),
+            "period_count": len(labels),
+            "labels": labels,
+            "series": series
+        }
+
+
     # =====================================================
     # HANDLER MAPPING
     # =====================================================
@@ -1042,6 +1177,7 @@ def register_lab_tools(
     handlers = {
 
         "get_mechanical_summary": get_mechanical_summary,
+        "analyze_steel_trend": analyze_steel_trend,
 
         "analyze_parameter": analyze_parameter,
         "analyze_correlation": analyze_correlation,
