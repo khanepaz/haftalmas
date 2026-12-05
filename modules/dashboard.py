@@ -1870,6 +1870,8 @@ class HaftAlmasApp(object):
         return u"%s   (%s)%s" % (line["name"], title, u"" if line.get("active", True) else u"  [hidden]")
 
     def _page_class(self, key):
+        if key == "ai":
+            return AIAssistantPage
         if key == "compare":
             from .compare_pivot import PivotSteelComparePage, PivotColorComparePage
             return PivotColorComparePage if self.profile == "color" else PivotSteelComparePage
