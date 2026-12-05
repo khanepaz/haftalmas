@@ -516,8 +516,25 @@ class AIAssistantPage(Page):
             return
 
         # Capture current application state.
+
         profile = self.app.profile
-        records = list(self.app.filtered or [])
+
+        all_records = list(
+            self.app.dataset.records or []
+        )
+
+        records = list(
+            self.app.filtered or []
+        )
+
+        rejected_records = getattr(
+            self.app.dataset,
+            "rejected",
+            None
+        )
+
+        line_name = self.app.line_name
+
         history = list(self.history)
 
         self.question.set(u"")
@@ -535,22 +552,17 @@ class AIAssistantPage(Page):
 
             try:
                 from modules.ai_core import agent_engine
+                from modules.ai_core.app_context import RequestContext
                 from modules.ai_core.profile_tool_builder import build_profile_tools
                 from modules.ai_core.tool_executor import ToolExecutor
 
-                class RequestContext(object):
-
-                    def __init__(self, profile, records):
-                        self.profile = profile
-                        self.records = records
-
-                    def get_profile(self):
-                        return self.profile
-
-                    def get_records(self):
-                        return list(self.records)
-
-                context = RequestContext(profile, records)
+                context = RequestContext(
+                    profile=profile,
+                    all_records=all_records,
+                    filtered_records=records,
+                    line_name=line_name,
+                    rejected_records=rejected_records
+                )
 
                 registry, permissions = build_profile_tools(context)
 
