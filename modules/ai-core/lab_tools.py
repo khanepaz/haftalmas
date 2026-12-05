@@ -590,6 +590,451 @@ def register_lab_tools(
             "records": output_records
         }
 
+
+    # =====================================================
+    # TOOL 4: GROUP ANALYSIS
+    # =====================================================
+
+    def analyze_by_group(
+        group_field,
+        metrics=None,
+        scope="filtered",
+        include_weight=False
+    ):
+
+        allowed_group_fields = (
+            "grade",
+            "hr_grade",
+            "hr_mark",
+            "qgrade"
+        )
+
+        allowed_metrics = (
+            "ys",
+            "uts",
+            "el",
+            "thickness",
+            "hr_thickness",
+            "reduction"
+        )
+
+        if group_field not in allowed_group_fields:
+            return {
+                "success": False,
+                "error": "Unsupported group field: {}".format(
+                    group_field
+                )
+            }
+
+        if metrics is None:
+            metrics = ["ys", "uts", "el"]
+
+        if not isinstance(metrics, list):
+            return {
+                "success": False,
+                "error": "Metrics must be a list."
+            }
+
+        if not metrics:
+            return {
+                "success": False,
+                "error": "At least one metric is required."
+            }
+
+        for metric in metrics:
+            if metric not in allowed_metrics:
+                return {
+                    "success": False,
+                    "error": "Unsupported metric: {}".format(
+                        metric
+                    )
+                }
+
+        if not isinstance(include_weight, bool):
+            return {
+                "success": False,
+                "error": "include_weight must be boolean."
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available for the selected scope.",
+                "record_count": 0,
+                "scope": scope
+            }
+
+        grouped_records = analytics.group_by(
+            records,
+            group_field
+        )
+
+        groups = []
+
+        for group_label, group_records in grouped_records:
+
+            group_result = {
+                "group": group_label,
+                "record_count": len(group_records),
+                "metrics": {}
+            }
+
+            for metric in metrics:
+
+                numeric_values = []
+
+                for record in group_records:
+
+                    value = record.get(metric)
+
+                    if isinstance(value, bool):
+                        continue
+
+                    if not isinstance(value, (int, float)):
+                        continue
+
+                    if (
+                        value != value
+                        or abs(value) == float("inf")
+                    ):
+                        continue
+
+                    numeric_values.append(value)
+
+                stats = analytics.descriptive_stats(
+                    numeric_values
+                )
+
+                stats["valid_count"] = len(numeric_values)
+                stats["missing_count"] = (
+                    len(group_records) - len(numeric_values)
+                )
+
+                group_result["metrics"][metric] = stats
+
+            if include_weight:
+
+                total_weight = 0.0
+                valid_weight_count = 0
+
+                for record in group_records:
+
+                    value = record.get("weight_t")
+
+                    if isinstance(value, bool):
+                        continue
+
+                    if not isinstance(value, (int, float)):
+                        continue
+
+                    if (
+                        value != value
+                        or abs(value) == float("inf")
+                    ):
+                        continue
+
+                    total_weight += value
+                    valid_weight_count += 1
+
+                group_result["weight_t"] = total_weight
+                group_result["weight_valid_count"] = (
+                    valid_weight_count
+                )
+                group_result["weight_missing_count"] = (
+                    len(group_records) - valid_weight_count
+                )
+
+            groups.append(group_result)
+
+        return {
+            "success": True,
+            "scope": scope,
+            "group_field": group_field,
+            "record_count": len(records),
+            "group_count": len(groups),
+            "groups": groups
+        }
+
+
+    # =====================================================
+    # TOOL: CORRELATION ANALYSIS
+    # =====================================================
+
+    def analyze_correlation(
+        field_x,
+        field_y,
+        scope="filtered"
+    ):
+
+        allowed_fields = (
+            "ys",
+            "uts",
+            "el",
+            "thickness",
+            "hr_thickness",
+            "reduction"
+        )
+
+        if field_x not in allowed_fields:
+            return {
+                "success": False,
+                "error": "Unsupported field_x: {}".format(field_x)
+            }
+
+        if field_y not in allowed_fields:
+            return {
+                "success": False,
+                "error": "Unsupported field_y: {}".format(field_y)
+            }
+
+        if field_x == field_y:
+            return {
+                "success": False,
+                "error": "Select two different parameters."
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available for the selected scope.",
+                "record_count": 0,
+                "scope": scope
+            }
+
+        xs = []
+        ys = []
+
+        for record in records:
+
+            x = record.get(field_x)
+            y = record.get(field_y)
+
+            if isinstance(x, bool) or isinstance(y, bool):
+                continue
+
+            if not isinstance(x, (int, float)):
+                continue
+
+            if not isinstance(y, (int, float)):
+                continue
+
+            if (
+                x != x or y != y
+                or abs(x) == float("inf")
+                or abs(y) == float("inf")
+            ):
+                continue
+
+            xs.append(x)
+            ys.append(y)
+
+        pair_count = len(xs)
+
+        coefficient = analytics.correlation(xs, ys)
+
+        if coefficient is None:
+            if pair_count < 3:
+                note = (
+                    "At least 3 valid pairs are required."
+                )
+            else:
+                note = (
+                    "Correlation cannot be calculated. "
+                    "One or both parameters may have zero variance."
+                )
+        else:
+            note = (
+                "Pearson correlation measures linear association. "
+                "Correlation does not establish causation."
+            )
+
+        return {
+            "success": True,
+            "method": "Pearson",
+            "field_x": field_x,
+            "field_y": field_y,
+            "scope": scope,
+            "record_count": len(records),
+            "valid_pair_count": pair_count,
+            "excluded_pair_count": len(records) - pair_count,
+            "correlation_coefficient": coefficient,
+            "note": note
+        }
+
+
+    # =====================================================
+    # TOOL: CORRELATION MATRIX
+    # =====================================================
+
+    def analyze_correlation_matrix(
+        fields=None,
+        scope="filtered"
+    ):
+
+        allowed_fields = (
+            "ys",
+            "uts",
+            "el",
+            "thickness",
+            "hr_thickness",
+            "reduction"
+        )
+
+        if fields is None:
+            fields = list(allowed_fields)
+
+        if not isinstance(fields, list):
+            return {
+                "success": False,
+                "error": "Fields must be a list."
+            }
+
+        if len(fields) < 2:
+            return {
+                "success": False,
+                "error": "At least two fields are required."
+            }
+
+        if len(fields) > len(allowed_fields):
+            return {
+                "success": False,
+                "error": "Too many fields selected."
+            }
+
+        if len(set(fields)) != len(fields):
+            return {
+                "success": False,
+                "error": "Duplicate fields are not allowed."
+            }
+
+        for field in fields:
+            if field not in allowed_fields:
+                return {
+                    "success": False,
+                    "error": "Unsupported field: {}".format(field)
+                }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available for the selected scope.",
+                "record_count": 0,
+                "scope": scope
+            }
+
+        matrix = []
+
+        for field_x in fields:
+
+            row = {
+                "field": field_x,
+                "values": []
+            }
+
+            for field_y in fields:
+
+                xs = []
+                ys = []
+
+                for record in records:
+
+                    x = record.get(field_x)
+                    y = record.get(field_y)
+
+                    if isinstance(x, bool) or isinstance(y, bool):
+                        continue
+
+                    if not isinstance(x, (int, float)):
+                        continue
+
+                    if not isinstance(y, (int, float)):
+                        continue
+
+                    if (
+                        x != x or y != y
+                        or abs(x) == float("inf")
+                        or abs(y) == float("inf")
+                    ):
+                        continue
+
+                    xs.append(x)
+                    ys.append(y)
+
+                coefficient = analytics.correlation(
+                    xs,
+                    ys
+                )
+
+                row["values"].append({
+                    "field": field_y,
+                    "coefficient": coefficient,
+                    "valid_pair_count": len(xs),
+                    "excluded_pair_count": (
+                        len(records) - len(xs)
+                    )
+                })
+
+            matrix.append(row)
+
+        return {
+            "success": True,
+            "method": "Pearson",
+            "scope": scope,
+            "record_count": len(records),
+            "fields": fields,
+            "field_count": len(fields),
+            "matrix": matrix,
+            "note": (
+                "Pearson correlation measures linear association. "
+                "Correlation does not establish causation. "
+                "Each matrix cell uses its own valid paired records."
+            )
+        }
+
     # =====================================================
     # HANDLER MAPPING
     # =====================================================
@@ -599,6 +1044,10 @@ def register_lab_tools(
         "get_mechanical_summary": get_mechanical_summary,
 
         "analyze_parameter": analyze_parameter,
+        "analyze_correlation": analyze_correlation,
+        "analyze_correlation_matrix": analyze_correlation_matrix,
+
+        "analyze_by_group": analyze_by_group,
 
         "query_lab_records": query_lab_records
 
