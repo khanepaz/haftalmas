@@ -24,6 +24,17 @@ def register_data_overview_tool(registry, context):
             profiles.FIELDS.get(profile, [])
         )
 
+        # Remove fields that have no actual values.
+
+        fields = [
+            field for field in fields
+            if any(
+                field in record and
+                record.get(field) not in (None, "")
+                for record in records
+            )
+        ]
+
         # Detect additional weight fields.
 
         for field in ("weight_t", "weight"):
