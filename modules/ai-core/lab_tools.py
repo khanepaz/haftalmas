@@ -20,15 +20,43 @@ from modules.ai_core.tool_catalog import (
 )
 
 
-def register_lab_tools(registry, records_provider):
+def register_lab_tools(
+    registry,
+    records_provider,
+    all_records_provider=None
+):
+    def get_records_by_scope(scope):
+
+        if scope not in ("filtered", "all"):
+            raise ValueError(
+                "Scope must be 'filtered' or 'all'."
+            )
+
+        if scope == "all":
+
+            if all_records_provider is None:
+                raise ValueError(
+                    "All records provider is not available."
+                )
+
+            return all_records_provider()
+
+        return records_provider()
 
     # =====================================================
     # TOOL 1: MECHANICAL SUMMARY
     # =====================================================
 
-    def get_mechanical_summary():
+    def get_mechanical_summary(scope="filtered"):
 
-        records = records_provider()
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
 
         if records is None:
             return {
@@ -39,12 +67,14 @@ def register_lab_tools(registry, records_provider):
         if len(records) == 0:
             return {
                 "success": False,
-                "error": "No records match the current filters.",
-                "record_count": 0
+                "error": "No records available for the selected scope.",
+                "record_count": 0,
+                "scope": scope
             }
 
         result = {
             "success": True,
+            "scope": scope,
             "record_count": len(records),
             "properties": {}
         }
@@ -61,12 +91,15 @@ def register_lab_tools(registry, records_provider):
             result["properties"][field] = stats
 
         return result
-
     # =====================================================
     # TOOL 2: PARAMETER ANALYSIS
     # =====================================================
 
-    def analyze_parameter(field, analysis):
+    def analyze_parameter(
+        field,
+        analysis,
+        scope="filtered"
+    ):
 
         allowed_fields = ("ys", "uts", "el")
 
@@ -87,7 +120,14 @@ def register_lab_tools(registry, records_provider):
                 "error": "Unsupported analysis: {}".format(analysis)
             }
 
-        records = records_provider()
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
 
         if records is None:
             return {
@@ -110,6 +150,7 @@ def register_lab_tools(registry, records_provider):
             "analysis": analysis,
             "record_count": len(records),
             "valid_count": len(vals),
+            "scope": scope,
             "missing_count": len(records) - len(vals)
         }
 
