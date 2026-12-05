@@ -60,7 +60,8 @@ def build_profile_tools(context):
 
         register_color_tools(
             registry,
-            records_provider
+            records_provider,
+            all_records_provider
         )
 
     else:
