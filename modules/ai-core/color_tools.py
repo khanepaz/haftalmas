@@ -438,12 +438,237 @@ def register_color_tools(
             "causes": causes
         }
 
+
+
+    # -----------------------------------------------------
+    # TOOL: COLOR TIME TREND
+    # -----------------------------------------------------
+
+    def analyze_color_trend(
+        metric="tons",
+        period="month",
+        group_field="none",
+        measure="tons",
+        top_n=6,
+        scope="filtered"
+    ):
+
+        if metric not in COLOR_METRICS:
+            return {
+                "success": False,
+                "error": "Unsupported metric."
+            }
+
+        if period not in ("day", "week", "month"):
+            return {
+                "success": False,
+                "error": "Period must be day, week or month."
+            }
+
+        if group_field not in COLOR_GROUP_FIELDS + ("none",):
+            return {
+                "success": False,
+                "error": "Unsupported group field."
+            }
+
+        if measure not in ("tons", "coils"):
+            return {
+                "success": False,
+                "error": "Measure must be tons or coils."
+            }
+
+        if isinstance(top_n, bool) or not isinstance(top_n, int):
+            return {
+                "success": False,
+                "error": "top_n must be an integer."
+            }
+
+        if top_n < 1 or top_n > 12:
+            return {
+                "success": False,
+                "error": "top_n must be between 1 and 12."
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available.",
+                "record_count": 0
+            }
+
+        split_key = None if group_field == "none" else group_field
+
+        labels, series_rows = color_analytics.period_series(
+            records,
+            period,
+            split_key,
+            metric,
+            measure,
+            top_n
+        )
+
+        series = []
+
+        for name, values in series_rows:
+            series.append({
+                "name": name,
+                "values": values
+            })
+
+        dated_count = sum(
+            1 for record in records
+            if record.get("date")
+        )
+
+        return {
+            "success": True,
+            "scope": scope,
+            "metric": metric,
+            "period": period,
+            "group_field": group_field,
+            "measure": measure,
+            "record_count": len(records),
+            "dated_record_count": dated_count,
+            "missing_date_count": len(records) - dated_count,
+            "period_count": len(labels),
+            "labels": labels,
+            "series": series
+        }
+
+    # -----------------------------------------------------
+    # TOOL: COLOR MATRIX
+    # -----------------------------------------------------
+
+    def analyze_color_matrix(
+        row_field,
+        column_field,
+        metric="tons",
+        measure="tons",
+        max_rows=12,
+        max_cols=8,
+        scope="filtered"
+    ):
+
+        if row_field not in COLOR_GROUP_FIELDS:
+            return {
+                "success": False,
+                "error": "Unsupported row field."
+            }
+
+        if column_field not in COLOR_GROUP_FIELDS:
+            return {
+                "success": False,
+                "error": "Unsupported column field."
+            }
+
+        if metric not in COLOR_METRICS:
+            return {
+                "success": False,
+                "error": "Unsupported metric."
+            }
+
+        if measure not in ("tons", "coils"):
+            return {
+                "success": False,
+                "error": "Measure must be tons or coils."
+            }
+
+        if isinstance(max_rows, bool) or not isinstance(max_rows, int):
+            return {
+                "success": False,
+                "error": "max_rows must be an integer."
+            }
+
+        if isinstance(max_cols, bool) or not isinstance(max_cols, int):
+            return {
+                "success": False,
+                "error": "max_cols must be an integer."
+            }
+
+        if max_rows < 1 or max_rows > 20:
+            return {
+                "success": False,
+                "error": "max_rows must be between 1 and 20."
+            }
+
+        if max_cols < 1 or max_cols > 12:
+            return {
+                "success": False,
+                "error": "max_cols must be between 1 and 12."
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available.",
+                "record_count": 0
+            }
+
+        rows, cols, matrix = color_analytics.matrix(
+            records,
+            row_field,
+            column_field,
+            metric,
+            measure,
+            max_rows,
+            max_cols
+        )
+
+        return {
+            "success": True,
+            "scope": scope,
+            "record_count": len(records),
+            "row_field": row_field,
+            "column_field": column_field,
+            "metric": metric,
+            "measure": measure,
+            "row_count": len(rows),
+            "column_count": len(cols),
+            "rows": rows,
+            "columns": cols,
+            "matrix": matrix
+        }
+
     # -----------------------------------------------------
     # HANDLER MAPPING
     # -----------------------------------------------------
 
     handlers = {
         "get_color_summary": get_color_summary,
+
+        "analyze_color_trend": analyze_color_trend,
+        "analyze_color_matrix": analyze_color_matrix,
+
         "analyze_color_parameter": analyze_color_parameter,
         "analyze_color_by_group": analyze_color_by_group,
         "analyze_color_pareto": analyze_color_pareto
