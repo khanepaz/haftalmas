@@ -438,6 +438,76 @@ TOOL_CATALOG = [
         "handler_key": "analyze_correlation_matrix"
     },
 
+    {
+        "name": "analyze_steel_trend",
+        "profile": "steel",
+        "category": "mechanical",
+
+        "description": (
+            "Analyze steel mechanical and dimensional "
+            "parameters over day, week or month periods. "
+            "Supports grouping by grade, HR grade, HR mark "
+            "or quality grade. Returns time series for "
+            "YS, UTS, EL, thickness, HR thickness and reduction."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "metric": {
+                    "type": "string",
+                    "enum": [
+                        "ys",
+                        "uts",
+                        "el",
+                        "thickness",
+                        "hr_thickness",
+                        "reduction"
+                    ]
+                },
+
+                "period": {
+                    "type": "string",
+                    "enum": ["day", "week", "month"]
+                },
+
+                "group_field": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "grade",
+                        "hr_grade",
+                        "hr_mark",
+                        "qgrade"
+                    ]
+                },
+
+                "measure": {
+                    "type": "string",
+                    "enum": ["tons", "coils"]
+                },
+
+                "top_n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"]
+                }
+            },
+
+            "required": ["metric"],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_steel_trend"
+    },
+
+
 
     # =====================================================
     # COLOR / APPEARANCE
