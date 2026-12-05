@@ -235,6 +235,210 @@ TOOL_CATALOG = [
         "handler_key": "query_lab_records"
     },
 
+
+    {
+        "name": "analyze_by_group",
+        "profile": "steel",
+        "category": "mechanical",
+
+        "description": (
+            "Analyze steel laboratory records by a categorical "
+            "field. Supported group fields: grade, hr_grade, "
+            "hr_mark and qgrade. Calculate descriptive statistics "
+            "for selected numeric metrics in each group. "
+            "Optionally calculate total weight in tonnes. "
+            "Use scope='filtered' for currently filtered records "
+            "or scope='all' for the complete loaded dataset. "
+            "Default metrics are ys, uts and el. "
+            "Default scope is filtered."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "group_field": {
+                    "type": "string",
+                    "enum": [
+                        "grade",
+                        "hr_grade",
+                        "hr_mark",
+                        "qgrade"
+                    ],
+                    "description": (
+                        "Categorical field used to create groups."
+                    )
+                },
+
+                "metrics": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "ys",
+                            "uts",
+                            "el",
+                            "thickness",
+                            "hr_thickness",
+                            "reduction"
+                        ]
+                    },
+                    "description": (
+                        "Numeric fields to analyze. "
+                        "Defaults to ys, uts and el."
+                    )
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ],
+                    "description": (
+                        "Use filtered for current filtered records "
+                        "or all for the complete loaded dataset."
+                    )
+                },
+
+                "include_weight": {
+                    "type": "boolean",
+                    "description": (
+                        "If true, calculate total weight in tonnes "
+                        "for each group. Default is false."
+                    )
+                }
+
+            },
+
+            "required": ["group_field"],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_by_group"
+    },
+
+
+    {
+        "name": "analyze_correlation",
+        "profile": "steel",
+        "category": "mechanical",
+
+        "description": (
+            "Calculate Pearson correlation between two numeric "
+            "steel laboratory parameters. Supported fields: ys, "
+            "uts, el, thickness, hr_thickness and reduction. "
+            "Only valid paired numeric records are included. "
+            "Use scope='filtered' for currently filtered records "
+            "or scope='all' for the complete loaded dataset. "
+            "Correlation measures linear association, not causation."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "field_x": {
+                    "type": "string",
+                    "enum": [
+                        "ys",
+                        "uts",
+                        "el",
+                        "thickness",
+                        "hr_thickness",
+                        "reduction"
+                    ]
+                },
+
+                "field_y": {
+                    "type": "string",
+                    "enum": [
+                        "ys",
+                        "uts",
+                        "el",
+                        "thickness",
+                        "hr_thickness",
+                        "reduction"
+                    ]
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ],
+                    "description": (
+                        "Select filtered records or the complete dataset."
+                    )
+                }
+
+            },
+
+            "required": [
+                "field_x",
+                "field_y"
+            ],
+
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_correlation"
+    },
+
+    {
+        "name": "analyze_correlation_matrix",
+        "profile": "steel",
+        "category": "mechanical",
+
+        "description": (
+            "Calculate a Pearson correlation matrix for selected "
+            "numeric steel laboratory parameters. Supported fields: "
+            "ys, uts, el, thickness, hr_thickness and reduction. "
+            "If fields are omitted, all six fields are analyzed. "
+            "Each matrix cell includes its valid paired record count. "
+            "Use scope='filtered' or scope='all'."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "ys",
+                            "uts",
+                            "el",
+                            "thickness",
+                            "hr_thickness",
+                            "reduction"
+                        ]
+                    },
+                    "minItems": 2,
+                    "uniqueItems": True
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ]
+                }
+
+            },
+
+            "required": [],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_correlation_matrix"
+    },
+
+
     # =====================================================
     # COLOR / APPEARANCE
     # =====================================================
