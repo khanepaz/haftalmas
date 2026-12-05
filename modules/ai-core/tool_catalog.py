@@ -649,6 +649,142 @@ TOOL_CATALOG = [
     },
 
 
+    {
+        "name": "analyze_color_trend",
+        "profile": "color",
+        "category": "appearance",
+
+        "description": (
+            "Analyze color production and quality metrics over "
+            "day, week or month periods. Supports optional "
+            "grouping by RAL, supplier, grade or other color "
+            "group fields. Returns period labels and time series."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "metric": {
+                    "type": "string",
+                    "enum": [
+                        "tons", "coils", "downgrade", "defect",
+                        "delta_e", "gloss", "top_thickness",
+                        "thickness", "bend", "bend_adhesive",
+                        "mek", "weight_t"
+                    ]
+                },
+
+                "period": {
+                    "type": "string",
+                    "enum": ["day", "week", "month"]
+                },
+
+                "group_field": {
+                    "type": "string",
+                    "enum": [
+                        "none", "ral", "supplier", "grade",
+                        "thk_band", "cause1", "cause2"
+                    ]
+                },
+
+                "measure": {
+                    "type": "string",
+                    "enum": ["tons", "coils"]
+                },
+
+                "top_n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"]
+                }
+            },
+
+            "required": [],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_color_trend"
+    },
+
+    {
+        "name": "analyze_color_matrix",
+        "profile": "color",
+        "category": "appearance",
+
+        "description": (
+            "Create a matrix of color production or quality "
+            "metrics across two grouping dimensions, such as "
+            "supplier versus grade or RAL versus thickness band."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "row_field": {
+                    "type": "string",
+                    "enum": [
+                        "ral", "supplier", "grade",
+                        "thk_band", "cause1", "cause2"
+                    ]
+                },
+
+                "column_field": {
+                    "type": "string",
+                    "enum": [
+                        "ral", "supplier", "grade",
+                        "thk_band", "cause1", "cause2"
+                    ]
+                },
+
+                "metric": {
+                    "type": "string",
+                    "enum": [
+                        "tons", "coils", "downgrade", "defect",
+                        "delta_e", "gloss", "top_thickness",
+                        "thickness", "bend", "bend_adhesive",
+                        "mek", "weight_t"
+                    ]
+                },
+
+                "measure": {
+                    "type": "string",
+                    "enum": ["tons", "coils"]
+                },
+
+                "max_rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                },
+
+                "max_cols": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"]
+                }
+            },
+
+            "required": ["row_field", "column_field"],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_color_matrix"
+    },
+
+
+
 ]
 
 
