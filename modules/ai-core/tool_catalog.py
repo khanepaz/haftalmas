@@ -32,14 +32,28 @@ TOOL_CATALOG = [
         "category": "mechanical",
 
         "description": (
-            "Get descriptive statistics of YS, UTS and EL "
-            "from the currently filtered steel records."
+            "Get descriptive statistics of YS, UTS and EL. "
+            "Use scope='filtered' for currently filtered records "
+            "or scope='all' for the complete loaded dataset. "
+            "Default scope is filtered."
         ),
 
         "parameters": {
             "type": "object",
-            "properties": {},
-            "required": []
+            "properties": {
+
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"],
+                    "description": (
+                        "Use filtered for current filtered records "
+                        "or all for the complete loaded dataset."
+                    )
+                }
+
+            },
+            "required": [],
+            "additionalProperties": False
         },
 
         "handler_key": "get_mechanical_summary"
@@ -51,10 +65,12 @@ TOOL_CATALOG = [
         "category": "mechanical",
 
         "description": (
-            "Analyze one mechanical parameter from the "
-            "currently filtered steel records. "
+            "Analyze one mechanical parameter. "
             "Supported parameters: ys, uts, el. "
-            "Supported analyses: descriptive, outliers."
+            "Supported analyses: descriptive, outliers. "
+            "Use scope='filtered' for currently filtered records "
+            "or scope='all' for the complete loaded dataset. "
+            "Default scope is filtered."
         ),
 
         "parameters": {
@@ -69,6 +85,14 @@ TOOL_CATALOG = [
                 "analysis": {
                     "type": "string",
                     "enum": ["descriptive", "outliers"]
+                },
+                
+                "scope": {
+                    "type": "string",
+                    "enum": ["filtered", "all"],
+                    "description": (
+                        "Select filtered records or the complete dataset."
+                    )
                 }
 
             },
