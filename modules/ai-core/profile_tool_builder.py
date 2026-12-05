@@ -13,12 +13,14 @@ Python 3.5 compatible.
 from modules.ai_core.tool_registry import ToolRegistry
 from modules.ai_core.tool_permissions import ToolPermissionManager
 
-from modules.ai_core.tool_catalog import (
-    get_tool_catalog
-)
+from modules.ai_core.tool_catalog import get_tool_catalog
 
 from modules.ai_core.lab_tools import register_lab_tools
 from modules.ai_core.color_tools import register_color_tools
+
+from modules.ai_core.data_overview_tool import (
+    register_data_overview_tool
+)
 
 
 def build_profile_tools(context):
@@ -30,9 +32,7 @@ def build_profile_tools(context):
 
     records_provider = context.get_records
 
-    # -----------------------------------------------------
     # Load Profile Tools from Central Catalog
-    # -----------------------------------------------------
 
     catalog = get_tool_catalog(
         profile=profile
@@ -45,9 +45,7 @@ def build_profile_tools(context):
             )
         )
 
-    # -----------------------------------------------------
     # Register Profile Handlers
-    # -----------------------------------------------------
 
     if profile == "steel":
 
@@ -69,9 +67,14 @@ def build_profile_tools(context):
             "Unsupported profile: {}".format(profile)
         )
 
-    # -----------------------------------------------------
-    # Configure Permissions from Catalog
-    # -----------------------------------------------------
+    # Register Shared Tools
+
+    register_data_overview_tool(
+        registry,
+        context
+    )
+
+    # Configure Profile Tool Permissions
 
     for tool_definition in catalog:
 
@@ -80,5 +83,13 @@ def build_profile_tools(context):
             enabled=True,
             allowed_channels=["desktop"]
         )
+
+    # Configure Shared Tool Permission
+
+    permissions.set_policy(
+        "get_data_overview",
+        enabled=True,
+        allowed_channels=["desktop"]
+    )
 
     return registry, permissions
