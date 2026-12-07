@@ -1135,7 +1135,8 @@ def register_lab_tools(
                 split_key,
                 metric,
                 measure,
-                top_n
+                top_n,
+                weight_field="weight_t"
             )
         )
 
@@ -1157,6 +1158,7 @@ def register_lab_tools(
             "scope": scope,
             "metric": metric,
             "period": period,
+            "aggregation_method": "weighted_by_weight_t",
             "group_field": group_field,
             "measure": measure,
             "record_count": len(records),
