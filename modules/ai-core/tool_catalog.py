@@ -508,6 +508,69 @@ TOOL_CATALOG = [
     },
 
 
+    {
+        "name": "analyze_steel_pareto",
+        "profile": "steel",
+        "category": "quality",
+
+        "description": (
+            "Analyze steel downgrade and defect causes "
+            "using Pareto analysis. Supports main cause, "
+            "second cause or both causes. Results can be "
+            "measured by tons or coils and can cover "
+            "downgraded coils or all coils with defects."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "cause1",
+                        "cause2",
+                        "both"
+                    ]
+                },
+
+                "measure": {
+                    "type": "string",
+                    "enum": [
+                        "tons",
+                        "coils"
+                    ]
+                },
+
+                "cause_scope": {
+                    "type": "string",
+                    "enum": [
+                        "downgraded",
+                        "defects"
+                    ]
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ]
+                }
+            },
+
+            "required": [
+                "source",
+                "measure",
+                "cause_scope"
+            ],
+
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_steel_pareto"
+    },
+
 
     # =====================================================
     # COLOR / APPEARANCE
