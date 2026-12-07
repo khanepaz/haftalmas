@@ -1173,6 +1173,105 @@ def register_lab_tools(
 
 
     # =====================================================
+    # TOOL: STEEL PARETO ANALYSIS
+    # =====================================================
+
+    def analyze_steel_pareto(
+        source="cause1",
+        measure="tons",
+        cause_scope="downgraded",
+        scope="filtered"
+    ):
+
+        if source not in ("cause1", "cause2", "both"):
+            return {
+                "success": False,
+                "error": "Unsupported cause source."
+            }
+
+        if measure not in ("tons", "coils"):
+            return {
+                "success": False,
+                "error": "Measure must be tons or coils."
+            }
+
+        if cause_scope not in ("downgraded", "defects"):
+            return {
+                "success": False,
+                "error": "Invalid cause scope."
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": "No records available.",
+                "record_count": 0,
+                "scope": scope
+            }
+
+        rows = color_analytics.pareto(
+            records,
+            source,
+            measure,
+            cause_scope
+        )
+
+        total_value = sum(
+            value for label, value in rows
+        )
+
+        causes = []
+
+        cumulative = 0.0
+
+        for label, value in rows:
+
+            percentage = (
+                value * 100.0 / total_value
+                if total_value > 0 else None
+            )
+
+            if percentage is not None:
+                cumulative += percentage
+
+            causes.append({
+                "cause": label,
+                "value": value,
+                "percentage": percentage,
+                "cumulative_percentage": (
+                    cumulative
+                    if percentage is not None else None
+                )
+            })
+
+        return {
+            "success": True,
+            "scope": scope,
+            "record_count": len(records),
+            "source": source,
+            "measure": measure,
+            "cause_scope": cause_scope,
+            "total": total_value,
+            "cause_count": len(causes),
+            "causes": causes
+        }
+
+    # =====================================================
     # HANDLER MAPPING
     # =====================================================
 
@@ -1180,7 +1279,7 @@ def register_lab_tools(
 
         "get_mechanical_summary": get_mechanical_summary,
         "analyze_steel_trend": analyze_steel_trend,
-
+        "analyze_steel_pareto": analyze_steel_pareto,
         "analyze_parameter": analyze_parameter,
         "analyze_correlation": analyze_correlation,
         "analyze_correlation_matrix": analyze_correlation_matrix,
