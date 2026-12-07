@@ -425,9 +425,20 @@ class AIAssistantPage(Page):
             column=1
         )
 
+
     # Prepare text only for visual display.
     # Original message and conversation history remain unchanged.
     def _prepare_display_text(self, text):
+
+        # Remove Unicode characters outside the BMP.
+        # Older Tcl/Tk versions cannot display these characters.
+        safe_chars = []
+
+        for char in text:
+            if ord(char) <= 0xFFFF:
+                safe_chars.append(char)
+
+        text = u"".join(safe_chars)
 
         try:
             import arabic_reshaper
@@ -459,6 +470,7 @@ class AIAssistantPage(Page):
         except Exception as error:
             print("BIDI DISPLAY ERROR:", error)
             return text
+
 
     def _append(self, role, content):
 
