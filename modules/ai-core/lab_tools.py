@@ -1271,6 +1271,180 @@ def register_lab_tools(
             "causes": causes
         }
 
+
+
+    # =====================================================
+    # TOOL: STEEL QUALITY ANALYSIS
+    # =====================================================
+
+    def analyze_steel_quality(
+        group_field=None,
+        scope="filtered"
+    ):
+
+        allowed_group_fields = (
+            "grade",
+            "hr_grade",
+            "hr_mark",
+            "qgrade"
+        )
+
+        if (
+            group_field is not None
+            and group_field not in allowed_group_fields
+        ):
+            return {
+                "success": False,
+                "error": "Unsupported group field: {}".format(
+                    group_field
+                )
+            }
+
+        try:
+            records = get_records_by_scope(scope)
+
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": str(exc)
+            }
+
+        if records is None:
+            return {
+                "success": False,
+                "error": "No active dataset."
+            }
+
+        if not records:
+            return {
+                "success": False,
+                "error": (
+                    "No records available for the selected scope."
+                ),
+                "record_count": 0,
+                "scope": scope
+            }
+
+        total_coils = len(records)
+        total_tons = color_analytics.total(
+            records,
+            "tons"
+        )
+
+        downgraded_records = [
+            record for record in records
+            if record.get("downgraded")
+        ]
+
+        defect_records = [
+            record for record in records
+            if record.get("defect")
+        ]
+
+        result = {
+            "success": True,
+            "scope": scope,
+            "record_count": len(records),
+
+            "totals": {
+                "coils": total_coils,
+                "tons": total_tons
+            },
+
+            "quality": {
+                "downgraded": {
+                    "coils": {
+                        "count": len(downgraded_records),
+                        "percentage": (
+                            color_analytics.downgrade_pct(
+                                records,
+                                "coils"
+                            )
+                        )
+                    },
+                    "tons": {
+                        "amount": color_analytics.total(
+                            downgraded_records,
+                            "tons"
+                        ),
+                        "percentage": (
+                            color_analytics.downgrade_pct(
+                                records,
+                                "tons"
+                            )
+                        )
+                    }
+                },
+
+                "defects": {
+                    "coils": {
+                        "count": len(defect_records),
+                        "percentage": (
+                            color_analytics.defect_pct(
+                                records,
+                                "coils"
+                            )
+                        )
+                    },
+                    "tons": {
+                        "amount": color_analytics.total(
+                            defect_records,
+                            "tons"
+                        ),
+                        "percentage": (
+                            color_analytics.defect_pct(
+                                records,
+                                "tons"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        # ---------------------------------------------
+        # Optional Group Analysis
+        # ---------------------------------------------
+
+        if group_field is not None:
+
+            grouped = {}
+
+            for metric in ("downgrade", "defect"):
+
+                for measure in ("coils", "tons"):
+
+                    rows = color_analytics.group_rows(
+                        records,
+                        group_field,
+                        metric,
+                        measure
+                    )
+
+                    for label, percentage, coils, tons in rows:
+
+                        if label not in grouped:
+                            grouped[label] = {
+                                "group": label,
+                                "record_count": coils,
+                                "total_tons": tons
+                            }
+
+                        key = (
+                            metric
+                            + "_percentage_"
+                            + measure
+                        )
+
+                        grouped[label][key] = percentage
+
+            result["group_field"] = group_field
+            result["group_count"] = len(grouped)
+            result["groups"] = list(grouped.values())
+
+        return result
+
+
     # =====================================================
     # HANDLER MAPPING
     # =====================================================
@@ -1280,6 +1454,7 @@ def register_lab_tools(
         "get_mechanical_summary": get_mechanical_summary,
         "analyze_steel_trend": analyze_steel_trend,
         "analyze_steel_pareto": analyze_steel_pareto,
+        "analyze_steel_quality": analyze_steel_quality,
         "analyze_parameter": analyze_parameter,
         "analyze_correlation": analyze_correlation,
         "analyze_correlation_matrix": analyze_correlation_matrix,
