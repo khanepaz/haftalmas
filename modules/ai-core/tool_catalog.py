@@ -507,6 +507,60 @@ TOOL_CATALOG = [
         "handler_key": "analyze_steel_trend"
     },
 
+ 
+    {
+        "name": "analyze_steel_quality",
+        "profile": "steel",
+        "category": "quality",
+
+        "description": (
+            "Analyze overall steel quality performance, including "
+            "downgrade and defect percentages by both coil count "
+            "and tonnage. Optionally group results by grade, "
+            "HR grade, HR mark or quality grade. "
+            "Use scope='filtered' for currently filtered records "
+            "or scope='all' for the complete loaded dataset."
+        ),
+
+        "parameters": {
+            "type": "object",
+            "properties": {
+
+                "group_field": {
+                    "type": "string",
+                    "enum": [
+                        "grade",
+                        "hr_grade",
+                        "hr_mark",
+                        "qgrade"
+                    ],
+                    "description": (
+                        "Optional grouping field. "
+                        "Omit it for an overall quality summary."
+                    )
+                },
+
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "filtered",
+                        "all"
+                    ],
+                    "description": (
+                        "Use filtered for current filtered records "
+                        "or all for the complete dataset."
+                    )
+                }
+            },
+
+            "required": [],
+            "additionalProperties": False
+        },
+
+        "handler_key": "analyze_steel_quality"
+    },
+   
+
 
     {
         "name": "analyze_steel_pareto",
